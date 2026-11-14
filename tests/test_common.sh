@@ -88,10 +88,20 @@ test_run_phases_runs_in_order_and_stops_at_first_failure() {
   assert_not_contains "$out" "ran c" "third phase never ran"
 }
 
-test_run_phases_skips_undefined_phase_and_notes_it() {
-  phase_a() { echo "ran a"; }
-  run_phases a missing
-  assert_contains "${SUMMARY_NOTES[*]}" "missing" "skipped phase is in the summary"
+test_run_phases_fails_on_undefined_phase() {
+  local out status=0
+  out=$(bash -c '
+    set -e
+    source "$ROOT/lib/common.sh"
+    phase_a() { echo "ran a"; }
+    phase_c() { echo "ran c"; }
+    trap "echo current=\$CURRENT_PHASE" EXIT
+    run_phases a missing c
+  ' 2>&1) || status=$?
+  [ "$status" -ne 0 ] || _fail "undefined phase fails the run" "actual status: $status"
+  assert_contains "$out" "ran a" "first phase ran"
+  assert_contains "$out" "current=missing" "CURRENT_PHASE was the undefined phase"
+  assert_not_contains "$out" "ran c" "phase after the undefined one never ran"
 }
 
 test_report_failure_names_the_failed_phase() {

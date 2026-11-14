@@ -166,10 +166,6 @@ remove_path() {
 run_phases() {
   local name
   for name in "$@"; do
-    if ! declare -F "phase_$name" >/dev/null; then
-      note_summary "Phase $name has no phase_$name function and was skipped."
-      continue
-    fi
     CURRENT_PHASE=$name
     info "== Phase: $name =="
     "phase_$name"
