@@ -1,11 +1,12 @@
 # Phase 01: checks that must pass before anything is changed.
 
 preflight_check_os() {
-  local file id version year
+  local file id version year fields
   file=$(path /etc/os-release)
   [ -r "$file" ] || die "Cannot read $file. Run this on Ubuntu Server 26.04 or a later LTS."
-  id=$(. "$file" && printf '%s' "${ID:-}")
-  version=$(. "$file" && printf '%s' "${VERSION_ID:-}")
+  fields=$( . "$file" && printf '%s\n%s\n' "${ID:-}" "${VERSION_ID:-}" ) ||
+    die "Cannot parse $file. Run this on Ubuntu Server 26.04 or a later LTS."
+  { IFS= read -r id; IFS= read -r version; } <<<"$fields" || true
   [ "$id" = ubuntu ] || die "This is '${id:-unknown}', not Ubuntu. Run this on Ubuntu Server 26.04 or a later LTS."
   if [[ ! $version =~ ^([0-9]{2})\.04$ ]]; then
     die "Ubuntu $version is not an LTS release. Install Ubuntu Server 26.04 or a later LTS."

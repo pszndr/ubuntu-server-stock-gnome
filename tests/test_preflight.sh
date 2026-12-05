@@ -27,6 +27,35 @@ test_os_check_accepts_ubuntu_24_04() {
   preflight_check_os
 }
 
+test_os_check_accepts_ubuntu_22_04() {
+  write_os_release ubuntu 22.04
+  preflight_check_os
+}
+
+test_os_check_rejects_23_04() {
+  local out
+  write_os_release ubuntu 23.04
+  out=$(fail_output preflight_check_os)
+  assert_contains "$out" "23.04" "odd-year .04 is not an LTS"
+  assert_contains "$out" "LTS" "explains the LTS requirement"
+}
+
+test_os_check_accepts_unquoted_values() {
+  mkdir -p "$SETUP_ROOT/etc"
+  printf 'ID=ubuntu\nVERSION_ID=26.04\n' >"$SETUP_ROOT/etc/os-release"
+  preflight_check_os
+  printf 'ID="ubuntu"\nVERSION_ID="26.04"\n' >"$SETUP_ROOT/etc/os-release"
+  preflight_check_os
+}
+
+test_os_check_dies_loudly_when_os_release_fails_to_source() {
+  local out
+  mkdir -p "$SETUP_ROOT/etc"
+  printf 'exit 3\nID=ubuntu\nVERSION_ID="26.04"\n' >"$SETUP_ROOT/etc/os-release"
+  out=$(fail_output preflight_check_os)
+  assert_contains "$out" "os-release" "names the file it cannot parse"
+}
+
 test_os_check_rejects_26_10_and_non_ubuntu() {
   local out
   write_os_release ubuntu 26.10
