@@ -90,6 +90,22 @@ test_guard_accepts_snapd_and_server_metapackages() {
   snaps_purge_guard >/dev/null 2>&1
 }
 
+test_guard_aborts_when_purge_simulation_lists_unexpected_package_as_purg() {
+  local out rc=0
+  stub_pkgs_installed snapd chrony
+  snaps_stubs "" $'Purg snapd [2.x]\nPurg chrony [4.x]'
+  out=$( ( snaps_purge_guard ) 2>&1 ) || rc=$?
+  assert_eq 1 "$rc" "guard fails"
+  assert_contains "$out" "chrony" "names the unexpected package"
+  assert_not_contains "$(calls)" "apt-get purge" "no purge"
+}
+
+test_guard_accepts_purg_lines_for_snapd_and_server_metapackage() {
+  stub_pkgs_installed snapd
+  snaps_stubs "" $'Purg snapd [2.x]\nPurg ubuntu-server-minimal [1.x]'
+  snaps_purge_guard >/dev/null 2>&1
+}
+
 test_guard_dies_when_simulation_fails_and_snapd_is_installed() {
   local out rc=0
   stub_pkgs_installed snapd

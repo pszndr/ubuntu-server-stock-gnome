@@ -61,6 +61,11 @@ test_apt_simulated_pkgs_prints_names_from_inst_and_remv_lines() {
   assert_eq $'foo\nbar' "$(apt_simulated_pkgs install foo)" "names only"
 }
 
+test_apt_simulated_pkgs_includes_purg_lines() {
+  stub apt-get 'printf "%s\n" "Purg foo [1] (x [amd64])" "Remv bar [1]" "Inst baz (1 x [amd64])"'
+  assert_eq $'foo\nbar\nbaz' "$(apt_simulated_pkgs purge foo)" "purge, remove and install names in order"
+}
+
 test_apt_simulated_pkgs_passes_arguments_verbatim_and_returns_apt_status() {
   local rc=0
   stub apt-get 'exit 100'

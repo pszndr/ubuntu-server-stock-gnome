@@ -60,11 +60,11 @@ apt_mark_manual() {
 }
 
 # apt_simulated_pkgs ACTION [OPTION...] PKG...: read-only; prints the packages apt would
-# install or remove. Everything after ACTION goes to apt-get verbatim.
+# install, remove or purge (Inst, Remv and Purg lines). Everything after ACTION goes to apt-get verbatim.
 apt_simulated_pkgs() {
   local out rc=0
   out=$(apt-get -s "$@") || rc=$?
-  printf '%s\n' "$out" | awk '$1 == "Inst" || $1 == "Remv" { print $2 }'
+  printf '%s\n' "$out" | awk '$1 == "Inst" || $1 == "Remv" || $1 == "Purg" { print $2 }'
   return "$rc"
 }
 
