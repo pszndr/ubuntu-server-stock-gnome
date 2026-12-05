@@ -8,6 +8,9 @@ PKGS_GNOME=(gnome-shell gdm3 gnome-session gnome-control-center nautilus gnome-c
 PKGS_FLATPAK=(flatpak gnome-software-plugin-flatpak libfuse2t64)
 PKGS_NVIDIA=(switcheroo-control)
 
+# Flatpak application IDs, not apt packages: deliberately absent from PACKAGE_LISTS.
+FLATPAK_APPS=(it.mijorus.gearlever org.gnome.Decibels)
+
 # GStreamer elements, one per codec in the design: H.264, HEVC, VP8, VP9, AV1, AAC, MP3,
 # FLAC, Opus, Vorbis, ALAC. Not a package list. Unverified on 26.04: confirm each name
 # with gst-inspect-1.0 on a VM.
