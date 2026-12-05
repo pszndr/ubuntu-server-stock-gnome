@@ -12,7 +12,8 @@ net_stubs() {
   stub curl '[ -f "$SB/online" ]'
   stub ip
   stub netplan 'touch "$SB/online"'
-  stub sleep
+  # A function, so a wait loop bounded by $SECONDS advances without really sleeping.
+  sleep() { SECONDS=$((SECONDS + $1)); }
   stub wpa_supplicant
   stub iw 'printf "%s" "$LC_ALL" >"$SB/iw.locale"; cat "$SB/iw.out"'
   mkdir -p "$SETUP_ROOT/sys/class/net/wlan0/wireless"
@@ -262,4 +263,77 @@ test_wifi_flow_dies_without_a_wireless_interface() {
   rm -r "$SETUP_ROOT/sys/class/net/wlan0"
   out=$(fail_output net_wifi_flow </dev/null)
   assert_contains "$out" "No Wi-Fi interface" "explains the problem"
+}
+
+test_wifi_flow_cancel_removes_the_netplan_file_it_wrote() {
+  local out count
+  net_stubs
+  stub netplan
+  out=$(fail_output net_wifi_flow <<<$'1\nwrong-pass\nq')
+  assert_contains "$out" "re-run ./setup.sh" "cancel explains how to continue"
+  [ ! -e "$(NETPLAN_FILE)" ] || _fail "the failed netplan file was left behind"
+  count=$(grep -c '^netplan apply$' "$STUB_LOG")
+  assert_eq 2 "$count" "the failed config is applied, then the cleanup re-applies"
+  assert_not_contains "$out" "wrong-pass" "the password is not shown"
+  assert_not_contains "$(cat "$SETUP_LOG")" "wrong-pass" "the password is not logged"
+}
+
+test_wifi_flow_cancel_restores_a_preexisting_netplan_file() {
+  local file before after count
+  net_stubs
+  stub netplan
+  file=$(NETPLAN_FILE)
+  mkdir -p "${file%/*}"
+  printf 'network:\n  version: 2\n# old\n\n' >"$file"
+  chmod 600 "$file"
+  before=$(cat "$file"; printf x)
+  fail_output net_wifi_flow <<<$'1\nwrong-pass\nq' >/dev/null
+  after=$(cat "$file"; printf x)
+  assert_eq "$before" "$after" "the previous file content is restored"
+  [ -n "$(find "$file" -prune -perm 600)" ] || _fail "restored file is not mode 600"
+  count=$(grep -c '^netplan apply$' "$STUB_LOG")
+  assert_eq 2 "$count" "the cleanup re-applies the restored config"
+}
+
+test_wifi_flow_cancel_before_writing_leaves_everything_alone() {
+  local file
+  net_stubs
+  file=$(NETPLAN_FILE)
+  mkdir -p "${file%/*}"
+  printf 'old\n' >"$file"
+  fail_output net_wifi_flow <<<q >/dev/null
+  assert_eq old "$(cat "$file")" "an untouched file stays"
+  assert_not_contains "$(calls)" "netplan" "nothing applied"
+}
+
+test_wifi_flow_success_keeps_the_netplan_file() {
+  net_stubs
+  net_wifi_flow >/dev/null 2>&1 <<<$'1\nright-pass'
+  assert_contains "$(cat "$(NETPLAN_FILE)")" 'password: "right-pass"' "the working config stays"
+}
+
+test_wifi_flow_rejects_short_password_without_writing() {
+  local out
+  net_stubs
+  out=$(fail_output net_wifi_flow <<<$'1\nshort\n'"$(printf 'x%.0s' $(seq 64))"$'\nq')
+  assert_contains "$out" "8 to 63" "explains the length rule"
+  assert_not_contains "$(calls)" "netplan" "nothing applied"
+  [ ! -e "$(NETPLAN_FILE)" ] || _fail "an invalid password was written"
+}
+
+test_wifi_flow_accepts_64_hex_psk() {
+  local psk
+  net_stubs
+  psk=$(printf 'ab%.0s' $(seq 32))
+  net_wifi_flow >/dev/null 2>&1 <<<$'1\n'"$psk"
+  assert_contains "$(cat "$(NETPLAN_FILE)")" "password: \"$psk\"" "raw PSK is written"
+}
+
+test_wifi_wait_is_bounded_by_time() {
+  local checks=0 rc=0
+  net_have_internet() { checks=$((checks + 1)); SECONDS=$((SECONDS + 8)); return 1; }
+  _net_wait_for_internet || rc=$?
+  assert_eq 1 "$rc" "gives up"
+  [ "$checks" -le 4 ] || _fail "stopped by iteration count, not time: $checks checks of 8 s each"
+  [ "$checks" -ge 3 ] || _fail "gave up too early: $checks checks"
 }

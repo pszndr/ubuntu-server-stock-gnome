@@ -4,6 +4,11 @@
 NET_WIFI_NETPLAN=/etc/netplan/90-setup-wifi.yaml
 _NET_SSID=
 _NET_HIDDEN=0
+# State of this run's changes to $NET_WIFI_NETPLAN, so a failed flow can undo them.
+_NET_PREV_EXISTS=0
+_NET_PREV_CONTENT=
+_NET_WROTE=0
+_NET_APPLIED=0
 
 # DNS resolves and HTTPS reaches the Ubuntu archive; link-up alone proves nothing.
 net_have_internet() {
@@ -115,7 +120,42 @@ network:
 EOF
 }
 
+# Remember the file as it was before this flow touches it. The sentinel keeps trailing newlines.
+_net_remember_netplan() {
+  local target
+  target=$(path "$NET_WIFI_NETPLAN")
+  _NET_WROTE=0
+  _NET_APPLIED=0
+  _NET_PREV_EXISTS=0
+  _NET_PREV_CONTENT=
+  if [ -f "$target" ]; then
+    _NET_PREV_EXISTS=1
+    _NET_PREV_CONTENT=$(cat "$target"; printf x)
+    _NET_PREV_CONTENT=${_NET_PREV_CONTENT%x}
+  fi
+}
+
+# Undo what this flow wrote when it ends without internet: a wrong network must not
+# be retried at boot. Re-apply only if the failed config had been applied.
+_net_rollback_netplan() {
+  if [ "$_NET_WROTE" != 1 ]; then
+    return 0
+  fi
+  _NET_WROTE=0
+  if [ "$_NET_PREV_EXISTS" = 1 ]; then
+    printf '%s' "$_NET_PREV_CONTENT" | write_file "$NET_WIFI_NETPLAN" 600
+  else
+    remove_path "$NET_WIFI_NETPLAN"
+  fi
+  _NET_PREV_CONTENT=
+  if [ "$_NET_APPLIED" = 1 ]; then
+    _NET_APPLIED=0
+    run netplan apply || warn "netplan apply failed while undoing the Wi-Fi change."
+  fi
+}
+
 net_cancel() {
+  _net_rollback_netplan
   die "Cancelled. Connect to Wi-Fi or Ethernet, then re-run ./setup.sh"
 }
 
@@ -192,39 +232,45 @@ _net_read_password() {
       net_cancel
     fi
     printf '\n' >&2
-    if [ -n "$REPLY" ]; then
+    if [ -z "$REPLY" ]; then
+      warn "The password cannot be empty."
+    elif [[ $REPLY =~ ^[0-9a-fA-F]{64}$ ]] || { [ "${#REPLY}" -ge 8 ] && [ "${#REPLY}" -le 63 ]; }; then
       return 0
+    else
+      warn "A Wi-Fi password has 8 to 63 characters (or 64 hex digits for a raw key)."
     fi
-    warn "The password cannot be empty."
   done
 }
 
-# Up to 20 s for the link to come up and DHCP to answer.
+# Up to 20 s of wall-clock time for the link to come up and DHCP to answer.
 _net_wait_for_internet() {
-  local i
-  for i in 1 2 3 4 5 6 7 8 9 10; do
+  local deadline=$((SECONDS + 20))
+  while true; do
     if net_have_internet; then
       return 0
     fi
-    if [ "$i" -lt 10 ]; then
-      sleep 2
+    if [ "$SECONDS" -ge "$deadline" ]; then
+      return 1
     fi
+    sleep 2
   done
-  return 1
 }
 
 net_wifi_flow() {
   local iface password
   iface=$(net_wifi_iface)
   [ -n "$iface" ] || die "No Wi-Fi interface found. Plug in Ethernet or USB tethering and re-run ./setup.sh"
+  _net_remember_netplan
   while true; do
     _net_pick_ssid "$iface"
     _net_read_password
     password=$REPLY
     REPLY=
+    _NET_WROTE=1
     net_wifi_write_netplan "$iface" "$_NET_SSID" "$password" "$_NET_HIDDEN"
     password=
     info "Connecting to \"$_NET_SSID\"..."
+    _NET_APPLIED=1
     if run netplan apply && _net_wait_for_internet; then
       info "Connected."
       return 0
