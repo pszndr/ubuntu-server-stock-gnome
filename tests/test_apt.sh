@@ -81,6 +81,12 @@ test_apt_has_candidate_fails_when_apt_cache_prints_nothing() {
   assert_status 1 "unknown package" -- apt_has_candidate nothing
 }
 
+test_apt_has_candidate_is_locale_independent() {
+  stub apt-cache 'if [ "${LC_ALL:-}" = C ]; then echo "  Candidate: 1.0"; else echo "  Candidato: 1.0"; fi'
+  export LC_ALL=pt_BR.UTF-8
+  assert_status 0 "candidate found under a translated locale" -- apt_has_candidate pkg
+}
+
 test_apt_pin_never_writes_pref() {
   apt_pin_never snapd
   local f=$SETUP_ROOT/etc/apt/preferences.d/snapd-never.pref

@@ -70,7 +70,7 @@ apt_simulated_pkgs() {
 
 apt_has_candidate() {
   local candidate
-  candidate=$(apt-cache policy "$1" 2>/dev/null | awk '$1 == "Candidate:" { print $2; exit }')
+  candidate=$(LC_ALL=C apt-cache policy "$1" 2>/dev/null | awk '$1 == "Candidate:" { print $2; exit }')
   [ -n "$candidate" ] && [ "$candidate" != "(none)" ]
 }
 
