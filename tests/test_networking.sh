@@ -58,6 +58,38 @@ test_renderer_rolls_back_when_internet_lost() {
   assert_eq 2 "$(count_of "netplan apply")" "apply ran again after rollback"
 }
 
+test_renderer_rolls_back_when_netplan_apply_fails() {
+  net_stubs
+  stub netplan '[ "$1" != apply ]'
+  local out rc=0
+  out=$(networking_switch_renderer 2>&1) || rc=$?
+  [ "$rc" -ne 0 ]
+  assert_contains "$out" "rolled back" "rollback message"
+  [ ! -e "$SETUP_ROOT$NM_FILE" ]
+  assert_eq 2 "$(count_of "netplan apply")" "apply attempted again after rollback"
+}
+
+test_renderer_rolls_back_when_netplan_generate_fails() {
+  net_stubs
+  stub netplan '[ "$1" != generate ]'
+  local out rc=0
+  out=$(networking_switch_renderer 2>&1) || rc=$?
+  [ "$rc" -ne 0 ]
+  assert_contains "$out" "rolled back" "rollback message"
+  assert_contains "$(calls)" "netplan generate" "generate ran"
+  [ ! -e "$SETUP_ROOT$NM_FILE" ]
+}
+
+test_renderer_rollback_still_dies_with_message_when_rollback_apply_fails() {
+  net_stubs
+  stub netplan '[ "$1" != apply ]'
+  local out rc=0
+  out=$(networking_switch_renderer 2>&1) || rc=$?
+  [ "$rc" -ne 0 ]
+  assert_contains "$out" "rolled back" "die message survives a failing rollback apply"
+  assert_eq 2 "$(count_of "netplan apply")" "rollback apply was attempted"
+}
+
 test_renderer_skipped_when_already_active() {
   net_stubs
   mkdir -p "$SETUP_ROOT/etc/netplan"

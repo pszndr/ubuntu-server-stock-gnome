@@ -28,16 +28,22 @@ network:
   version: 2
   renderer: NetworkManager
 EOF
-  run netplan generate
-  run netplan apply
+  # A failing generate or apply is handled here, not left to set -e, so the rollback always runs.
+  if ! run netplan generate || ! run netplan apply; then
+    _networking_rollback_renderer "NetworkManager switch failed; rolled back"
+  fi
   if [ "$DRY_RUN" = 1 ]; then
     return 0
   fi
   if ! _networking_wait_for_internet; then
-    remove_path "$NETWORKING_NM_NETPLAN"
-    run netplan apply
-    die "NetworkManager switch lost connectivity; rolled back"
+    _networking_rollback_renderer "NetworkManager switch lost connectivity; rolled back"
   fi
+}
+
+_networking_rollback_renderer() {
+  remove_path "$NETWORKING_NM_NETPLAN"
+  run netplan apply || warn "netplan apply failed while rolling back the NetworkManager switch"
+  die "$1"
 }
 
 dns_apply_cloudflare() {
