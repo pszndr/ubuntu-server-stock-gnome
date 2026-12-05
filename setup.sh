@@ -26,8 +26,8 @@ main() {
   if [ "$DRY_RUN" = 1 ]; then
     info "Dry run: nothing will be changed."
   fi
+  # phase_switch prints the summary, before it offers the reboot.
   run_phases "${PHASE_ORDER[@]}"
-  print_summary_notes
 }
 
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
