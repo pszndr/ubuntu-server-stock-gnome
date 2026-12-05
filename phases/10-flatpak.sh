@@ -31,7 +31,10 @@ flatpak_platform_branches() {
 flatpak_install_codecs() {
   local branches branch
   if have_cmd flatpak; then
-    branches=$(flatpak_platform_branches)
+    branches=$(flatpak_platform_branches) || {
+      warn "Could not list Flatpak runtimes; skipping the ffmpeg-full extensions"
+      branches=
+    }
     if [ -z "$branches" ]; then
       info "No org.freedesktop.Platform runtime installed yet; skipping the ffmpeg-full extension"
     fi

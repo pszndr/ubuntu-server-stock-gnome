@@ -92,6 +92,20 @@ test_codec_failure_only_warns() {
   assert_contains "$(flatpak_install_calls)" "org.freedesktop.Platform.openh264" "openh264 still attempted"
 }
 
+test_codec_step_survives_flatpak_list_failure() {
+  local err rc
+  phase_stubs
+  stub flatpak 'case "$1" in list) echo "flatpak: list failed" >&2; exit 1 ;; esac'
+  set +e
+  err=$( (set -euo pipefail; flatpak_install_codecs) 2>&1 >/dev/null)
+  rc=$?
+  set -e
+  assert_eq 0 "$rc" "codec step survives a failing flatpak list"
+  assert_contains "$err" "warning: Could not list Flatpak runtimes" "warns about listing"
+  assert_not_contains "$(flatpak_install_calls)" "ffmpeg-full" "no ffmpeg-full attempted"
+  assert_contains "$(flatpak_install_calls)" "org.freedesktop.Platform.openh264" "openh264 still attempted"
+}
+
 test_app_install_failure_is_not_swallowed() {
   local rc=0
   phase_stubs
