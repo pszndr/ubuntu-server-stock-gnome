@@ -36,9 +36,10 @@ apt_install() {
   _apt_install_with "${APT_ENV[@]}" -- "$@"
 }
 
-# Keeps debconf dialogs visible; NEEDRESTART_MODE=a still avoids needrestart prompts.
+# Keeps debconf dialogs visible, even when DEBIAN_FRONTEND is inherited; NEEDRESTART_MODE=a
+# still avoids needrestart prompts.
 apt_install_interactive() {
-  _apt_install_with NEEDRESTART_MODE=a -- "$@"
+  _apt_install_with -u DEBIAN_FRONTEND NEEDRESTART_MODE=a -- "$@"
 }
 
 apt_purge() {

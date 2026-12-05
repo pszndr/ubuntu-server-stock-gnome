@@ -116,6 +116,19 @@ test_firewall_falls_back_to_22_when_sshd_is_missing_or_fails() {
   assert_contains "$(calls)" "ufw --force enable" "still enabled"
 }
 
+test_firewall_fallback_leaves_a_summary_note_with_the_manual_rule() {
+  fw_stubs "permitrootlogin no"
+  SUMMARY_NOTES=()
+  firewall_apply >/dev/null 2>&1
+  assert_eq 1 "${#SUMMARY_NOTES[@]}" "one summary note"
+  assert_contains "${SUMMARY_NOTES[0]}" "sudo ufw allow PORT/tcp" "how to add the rule"
+  assert_contains "${SUMMARY_NOTES[0]}" "custom port" "explains the risk"
+  SUMMARY_NOTES=()
+  fw_stubs "port 2222"
+  firewall_apply >/dev/null 2>&1
+  assert_eq 0 "${#SUMMARY_NOTES[@]}" "no note when a port is reported"
+}
+
 test_firewall_falls_back_to_22_when_sshd_prints_no_port() {
   local out
   fw_stubs "permitrootlogin no"

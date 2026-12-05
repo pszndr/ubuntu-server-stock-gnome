@@ -181,6 +181,42 @@ test_mscorefonts_failure_warns_and_continues() {
   assert_contains "$(calls)" "gst-inspect-1.0" "verification still ran"
 }
 
+test_mscorefonts_failure_purges_the_half_configured_package() {
+  local rc=0
+  stub apt-get 'exit 100'
+  stub dpkg
+  stub debconf-set-selections
+  stub_pkgs_installed
+  SUMMARY_NOTES=()
+  hardware_install_mscorefonts >/dev/null 2>&1 || rc=$?
+  assert_eq 0 "$rc" "status"
+  assert_contains "$(calls)" "dpkg --purge --force-remove-reinstreq ttf-mscorefonts-installer" "purged"
+  assert_eq "Microsoft fonts failed to download; re-run to retry" "${SUMMARY_NOTES[*]}" "summary note"
+  assert_not_contains "$(calls)" "debconf-set-selections" "no preseeding"
+}
+
+test_mscorefonts_failed_purge_warns_and_still_returns_zero() {
+  local out rc=0
+  stub apt-get 'exit 100'
+  stub dpkg 'exit 1'
+  stub_pkgs_installed
+  SUMMARY_NOTES=()
+  hardware_install_mscorefonts >"$SB/out" 2>&1 || rc=$?
+  out=$(cat "$SB/out")
+  assert_eq 0 "$rc" "status"
+  assert_contains "$out" "dpkg --purge" "failure is not hidden"
+  assert_contains "$out" "warning: " "warned"
+  assert_eq "Microsoft fonts failed to download; re-run to retry" "${SUMMARY_NOTES[*]}" "summary note"
+}
+
+test_mscorefonts_success_does_not_purge() {
+  stub apt-get
+  stub dpkg
+  stub_pkgs_installed
+  hardware_install_mscorefonts >/dev/null 2>&1
+  assert_not_contains "$(calls)" "dpkg --purge" "nothing purged"
+}
+
 test_mscorefonts_dry_run_installs_nothing() {
   stub apt-get
   stub_pkgs_installed

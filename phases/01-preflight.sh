@@ -24,11 +24,15 @@ preflight_check_server_base() {
   fi
 }
 
+# sudo drops SSH_CONNECTION, so also look at the terminal: a /dev/pts/* stdin means SSH, tmux
+# or another pseudo-terminal rather than a virtual console.
 preflight_check_console() {
-  if [ -z "${SSH_CONNECTION:-}" ]; then
+  local term
+  term=$(LC_ALL=C tty 2>/dev/null) || term=
+  if [ -z "${SSH_CONNECTION:-}${SSH_CLIENT:-}${SSH_TTY:-}" ] && [[ $term != /dev/pts/* ]]; then
     return 0
   fi
-  warn "This session runs over SSH. Run this script on the laptop console instead."
+  warn "This looks like an SSH, tmux or other remote session. Run this script from the physical console, or answer y if you are sure."
   if ! ask_yes_no "Continue over SSH? The network switch can cut it." n; then
     die "Aborted. Re-run ./setup.sh on the laptop console."
   fi

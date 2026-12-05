@@ -81,7 +81,7 @@ phase_nvidia() {
   fi
   x=${driver#nvidia-driver-}
   if nvidia_signed_modules_available "$driver"; then
-    run ubuntu-drivers install
+    run env "${APT_ENV[@]}" ubuntu-drivers install
     dkms_pkgs=$(_nvidia_installed_matching 'nvidia-dkms-*' | tr '\n' ' ')
     if [ -n "$dkms_pkgs" ]; then
       warn "DKMS NVIDIA packages are installed (${dkms_pkgs% }); their modules are unsigned and fail to load with Secure Boot on. Prefer the pre-signed linux-modules-nvidia packages."

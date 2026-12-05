@@ -422,6 +422,12 @@ once NetworkManager is in charge.
   fallback inside "ntp.br", not another provider.
 - **Snapd purge guard:** the metapackage-protection described in "Purging
   snapd safely".
+- **Yaru pinned before the GNOME install:** `yaru-theme-gnome-shell`,
+  `-gtk`, `-icon` and `-sound` get an apt pin of -10, because
+  `gnome-shell-common` Recommends the first one and the simulation would
+  otherwise always fall back to `--no-install-recommends` (losing
+  `libpam-gnome-keyring`, `at-spi2-core` and others). The fallback stays as
+  a safety net.
 - Hand-picked GNOME apps instead of the `gnome-core` metapackage, which
   pulls Calendar, Contacts, Connections and more. Suggested set: Files,
   Terminal/Console, Text Editor, Settings, Software, image viewer, PDF

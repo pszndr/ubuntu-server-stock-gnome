@@ -12,7 +12,8 @@ ENABLED=0
 EOF
 }
 
-# Prints the TCP ports sshd listens on, one per line; 22 when that cannot be determined.
+# Prints the TCP ports sshd listens on, one per line. Without sshd it prints 22; when sshd
+# is present but reports no port, it prints 22 and returns 3.
 firewall_ssh_ports() {
   local out ports
   if ! have_cmd sshd; then
@@ -23,21 +24,25 @@ firewall_ssh_ports() {
   if ! out=$(LC_ALL=C sshd -T 2>/dev/null); then
     warn "sshd -T failed; assuming SSH listens on port 22"
     printf '22\n'
-    return 0
+    return 3
   fi
   ports=$(printf '%s\n' "$out" | awk '$1 == "port" && $2 ~ /^[0-9]+$/ && !seen[$2]++ { print $2 }')
   if [ -z "$ports" ]; then
     warn "sshd -T reported no port; assuming SSH listens on port 22"
     printf '22\n'
-    return 0
+    return 3
   fi
   printf '%s\n' "$ports"
 }
 
 firewall_apply() {
-  local ports=() port status active=0
+  local ports=() port status active=0 out rc=0
   apt_install ufw
-  mapfile -t ports < <(firewall_ssh_ports)
+  out=$(firewall_ssh_ports) || rc=$?
+  mapfile -t ports <<<"$out"
+  if [ "$rc" -eq 3 ]; then
+    note_summary "Could not read sshd's port, so only 22/tcp is allowed. If SSH uses a custom port, add it by hand: sudo ufw allow PORT/tcp"
+  fi
   for port in "${ports[@]}"; do
     if [ "$port" = 22 ] && [ -e "$(path /etc/ufw/applications.d/openssh-server)" ]; then
       run ufw allow OpenSSH

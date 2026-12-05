@@ -200,6 +200,16 @@ test_phase_switch_reboots_only_on_yes() {
   assert_eq 1 "$(calls | grep -c '^systemctl reboot$')" "y: one reboot"
 }
 
+test_phase_switch_says_a_reboot_is_needed_when_declined() {
+  local out
+  stub_phase_steps
+  stub systemctl
+  out=$(phase_switch <<<n 2>&1)
+  assert_contains "$out" "reboot is needed" "tells the user"
+  out=$(phase_switch <<<y 2>&1)
+  assert_not_contains "$out" "reboot is needed" "silent when rebooting"
+}
+
 test_phase_switch_dry_run_never_reboots() {
   stub_phase_steps
   stub systemctl

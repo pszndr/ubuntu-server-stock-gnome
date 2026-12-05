@@ -82,9 +82,30 @@ DNSOverTLS=yes
 and run `sudo systemctl restart systemd-resolved`. A later `setup.sh` run
 rewrites the drop-in; repeat the edit after it.
 
+**Filtered Cloudflare resolvers (opt-in).** To block malware (`1.1.1.2`) or
+malware and adult content (`1.1.1.3`), edit the `DNS=` line of
+`/etc/systemd/resolved.conf.d/10-cloudflare.conf`, then restart `systemd-resolved`:
+
+```
+# malware blocking
+DNS=1.1.1.2 1.0.0.2 2606:4700:4700::1112 2606:4700:4700::1002
+# malware and adult-content blocking
+DNS=1.1.1.3 1.0.0.3 2606:4700:4700::1113 2606:4700:4700::1003
+```
+
+A later `setup.sh` run rewrites the drop-in; repeat the edit after it.
+
 **Retry NVIDIA.** If the pre-signed modules for the newest kernel are not out
 yet, the script warns, skips NVIDIA (nouveau stays in use) and carries on. Once
 they are out, run `sudo ./setup.sh` again; finished phases are skipped.
+
+**Newer kernel than the NVIDIA modules.** If a newer kernel is installed before
+the first reboot and the NVIDIA module package lags behind it, pick the older
+kernel in GRUB (Advanced options), or re-run `sudo ./setup.sh` once the matching
+module package is published.
+
+**apt says the dpkg lock is held.** Right after the first boot, background
+updates may hold it. Wait a few minutes and re-run `./setup.sh`.
 
 **DKMS and Secure Boot.** DKMS modules are unsigned. If Secure Boot is ever
 turned on, they will not load. Remove the `nvidia-dkms-*` package first, then
@@ -101,9 +122,10 @@ sudo ufw allow 3389/tcp
 sudo ufw status verbose
 ```
 
-The SSH rule comes from `sshd -T`. If you set a custom SSH port only through a
-socket-activated `ssh.socket`, `sshd -T` does not see it, so add that port's rule
-by hand (`sudo ufw allow <port>/tcp`).
+The SSH rule comes from `sshd -T`. If you changed the SSH port through a systemd
+socket drop-in (`systemctl cat ssh.socket`), confirm `sudo ufw status` shows that
+port. Whether `sshd -T` reports it is unverified (see the list below); if it is
+missing, add it by hand with `sudo ufw allow <port>/tcp`.
 
 ## AppImages
 
@@ -143,6 +165,7 @@ After the run and a reboot:
 - [ ] `resolvectl status` shows Cloudflare as the global DNS with `~.`, and `resolvectl query` answers through `1.1.1.1` on Wi-Fi and on Ethernet.
 - [ ] `chronyc sources` lists the ntp.br servers and no Ubuntu or DHCP ones; `chronyc authdata` shows NTS keys loaded for them; `chronyc tracking` shows a synchronized clock; `timedatectl` says the NTP service is active.
 - [ ] After the snapd purge, `chrony`, `systemd-resolved`, `netplan.io` and `ubuntu-drivers-common` are still installed, and `apt autoremove --dry-run` removes none of them.
+- [ ] Boot is not delayed by `systemd-networkd-wait-online` (`systemd-analyze blame` does not list it near the top).
 - [ ] A second run changes nothing, and `--dry-run` changes nothing.
 
 ## Unverified on real hardware

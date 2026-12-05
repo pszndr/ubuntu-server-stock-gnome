@@ -42,6 +42,14 @@ test_apt_install_interactive_leaves_debian_frontend_unset() {
   assert_contains "$(calls)" "env unset a" "debconf dialogs stay enabled"
 }
 
+test_apt_install_interactive_unsets_an_inherited_debian_frontend() {
+  stub apt-get 'echo "env ${DEBIAN_FRONTEND:-unset} $NEEDRESTART_MODE" >>"$STUB_LOG"'
+  stub_pkgs_installed
+  export DEBIAN_FRONTEND=noninteractive
+  apt_install_interactive a
+  assert_contains "$(calls)" "env unset a" "inherited frontend removed"
+}
+
 test_apt_purge_only_purges_installed_packages() {
   stub apt-get
   stub_pkgs_installed a

@@ -124,6 +124,33 @@ test_cantarell_purged_and_pinned_before_install() {
   assert_contains "$(cat "$SETUP_ROOT/etc/apt/preferences.d/fonts-cantarell-never.pref")" "Package: fonts-cantarell" "pinned"
 }
 
+test_yaru_theme_packages_are_pinned_never() {
+  local pkg
+  gnome_stubs "Inst gnome-shell (1)"
+  phase_gnome >/dev/null 2>&1
+  for pkg in yaru-theme-gnome-shell yaru-theme-gtk yaru-theme-icon yaru-theme-sound; do
+    assert_contains "$(cat "$SETUP_ROOT/etc/apt/preferences.d/$pkg-never.pref")" "Package: $pkg" "$pkg pinned"
+    assert_contains "$(cat "$SETUP_ROOT/etc/apt/preferences.d/$pkg-never.pref")" "Pin-Priority: -10" "$pkg never"
+  done
+}
+
+test_yaru_pins_exist_when_the_simulation_runs() {
+  local seen
+  gnome_stubs ""
+  stub apt-get 'if [ "$1" = -s ]; then
+  [ -f "$SETUP_ROOT/etc/apt/preferences.d/yaru-theme-gnome-shell-never.pref" ] && echo pinned >"$SB/pin-seen"
+fi'
+  phase_gnome >/dev/null 2>&1
+  seen=$(cat "$SB/pin-seen" 2>/dev/null || true)
+  assert_eq pinned "$seen" "pin written before the first simulation"
+}
+
+test_phase_gnome_retry_path_still_works_after_pinning() {
+  gnome_stubs "Inst yaru-theme-gtk (1)" 0 "Inst gnome-shell (1)" 0
+  phase_gnome >/dev/null 2>&1
+  assert_eq "apt-get install -y --no-install-recommends ${PKGS_GNOME[*]}" "$(real_install_calls)" "retry still installs"
+}
+
 test_phase_gnome_writes_no_font_overrides() {
   gnome_stubs "Inst gnome-shell (1)"
   phase_gnome >/dev/null 2>&1

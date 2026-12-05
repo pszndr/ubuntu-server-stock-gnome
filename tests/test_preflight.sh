@@ -89,20 +89,83 @@ test_server_base_accepts_plain_server() {
   preflight_check_server_base
 }
 
+# stub_tty OUTPUT: `tty` prints OUTPUT; "not a tty" makes it fail like the real one.
+stub_tty() {
+  if [ "$1" = "not a tty" ]; then
+    stub tty 'echo "not a tty"; exit 1'
+  else
+    stub tty "echo $1"
+  fi
+}
+
+clear_remote_env() {
+  unset SSH_CONNECTION SSH_CLIENT SSH_TTY
+}
+
 test_console_check_aborts_over_ssh_when_user_declines() {
   local out
+  clear_remote_env
+  stub_tty /dev/tty1
   export SSH_CONNECTION=x
   out=$(fail_output preflight_check_console <<<"n")
   assert_contains "$out" "SSH" "explains the SSH abort"
 }
 
 test_console_check_continues_over_ssh_when_user_accepts() {
+  clear_remote_env
+  stub_tty /dev/tty1
   export SSH_CONNECTION=x
   preflight_check_console <<<"y" 2>/dev/null
 }
 
+test_console_check_treats_ssh_client_or_ssh_tty_as_remote() {
+  local out
+  clear_remote_env
+  stub_tty /dev/tty1
+  export SSH_CLIENT=x
+  out=$(fail_output preflight_check_console <<<"n")
+  assert_contains "$out" "SSH" "SSH_CLIENT"
+  clear_remote_env
+  export SSH_TTY=/dev/pts/3
+  out=$(fail_output preflight_check_console <<<"n")
+  assert_contains "$out" "SSH" "SSH_TTY"
+}
+
+test_console_check_prompts_on_a_pts_and_aborts_on_no() {
+  local out
+  clear_remote_env
+  stub_tty /dev/pts/0
+  out=$(fail_output preflight_check_console <<<"n")
+  assert_contains "$out" "SSH, tmux or other remote session" "honest warning"
+  assert_contains "$out" "Continue over SSH? The network switch can cut it." "exact prompt"
+  assert_contains "$out" "Aborted" "dies on no"
+}
+
+test_console_check_continues_on_a_pts_when_user_accepts() {
+  clear_remote_env
+  stub_tty /dev/pts/0
+  preflight_check_console <<<"y" 2>/dev/null
+}
+
+test_console_check_does_not_prompt_on_a_real_console() {
+  local out
+  clear_remote_env
+  stub_tty /dev/tty1
+  out=$(preflight_check_console 2>&1 </dev/null)
+  assert_eq "" "$out" "no warning or prompt"
+}
+
+test_console_check_does_not_prompt_without_a_tty() {
+  local out
+  clear_remote_env
+  stub_tty "not a tty"
+  out=$(preflight_check_console 2>&1 </dev/null)
+  assert_eq "" "$out" "no warning or prompt"
+}
+
 test_console_check_passes_on_the_console() {
-  unset SSH_CONNECTION
+  clear_remote_env
+  stub_tty /dev/tty1
   preflight_check_console
 }
 

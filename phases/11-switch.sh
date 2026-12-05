@@ -69,5 +69,7 @@ phase_switch() {
   fi
   if ask_yes_no "Reboot now?" n; then
     run systemctl reboot
+  else
+    info "A reboot is needed to enter the graphical session; GDM only starts after it."
   fi
 }
