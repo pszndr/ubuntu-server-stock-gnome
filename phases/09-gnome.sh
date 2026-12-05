@@ -28,6 +28,10 @@ gnome_install() {
     out=$(apt_simulated_pkgs install --no-install-recommends "${PKGS_GNOME[@]}") || rc=$?
     mapfile -t bad < <(printf '%s\n' "$out" | gnome_forbidden_in)
     if [ "$rc" -ne 0 ] || [ "${#bad[@]}" -gt 0 ]; then
+      if [ "${DRY_RUN:-0}" = 1 ]; then
+        warn "Dry-run: simulated GNOME install failed (status $rc) or pulls forbidden packages (${bad[*]:-none}). The Cantarell pin was not written in dry-run, so this result may not be representative of a real run; skipping the install"
+        return 0
+      fi
       die "GNOME install not safe (simulation status $rc, forbidden: ${bad[*]:-none}). Nothing was installed; fix PKGS_GNOME in lib/packages.sh or the apt problem and re-run"
     fi
     retry_opt=(--no-recommends)

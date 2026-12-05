@@ -98,6 +98,18 @@ test_gnome_install_in_dry_run_simulates_but_does_not_install() {
   assert_eq "" "$(real_install_calls)" "nothing installed"
 }
 
+test_gnome_install_dry_run_warns_instead_of_dying_when_simulations_are_forbidden() {
+  local out rc=0
+  gnome_stubs "Inst fonts-cantarell (1)" 0 "Inst fonts-cantarell (1)" 0
+  DRY_RUN=1
+  out=$( ( gnome_install ) 2>&1 ) || rc=$?
+  assert_eq 0 "$rc" "dry-run does not die"
+  assert_contains "$out" "fonts-cantarell" "names the forbidden package"
+  assert_contains "$out" "may not be representative" "dry-run caveat"
+  assert_contains "$out" "pin" "mentions the missing pin"
+  assert_eq "" "$(real_install_calls)" "no real install"
+}
+
 test_cantarell_purged_and_pinned_before_install() {
   local order
   gnome_stubs "Inst gnome-shell (1)"
