@@ -8,6 +8,11 @@ PKGS_GNOME=(gnome-shell gdm3 gnome-session gnome-control-center nautilus gnome-c
 PKGS_FLATPAK=(flatpak gnome-software-plugin-flatpak libfuse2t64)
 PKGS_NVIDIA=(switcheroo-control)
 
+# GStreamer elements, one per codec in the design: H.264, HEVC, VP8, VP9, AV1, AAC, MP3,
+# FLAC, Opus, Vorbis, ALAC. Not a package list. Unverified on 26.04: confirm each name
+# with gst-inspect-1.0 on a VM.
+CODEC_ELEMENTS=(avdec_h264 avdec_h265 vp8dec vp9dec av1dec avdec_aac avdec_mp3 flacdec opusdec vorbisdec avdec_alac)
+
 PACKAGE_LISTS=(PKGS_HARDWARE PKGS_CODECS PKGS_PTBR PKGS_GNOME PKGS_FLATPAK PKGS_NVIDIA)
 
 FORBIDDEN_PKG_REGEX='^(ubuntu-desktop.*|ubuntu-session|ubuntu-restricted-.*|yaru-.*|gnome-core|vanilla-gnome-desktop|gnome-classic|fonts-recommended|fonts-cantarell|snapd|gnome-shell-extension-ubuntu-dock)$'
