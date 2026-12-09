@@ -18,7 +18,8 @@ Switching the login screen last also means a failed run leaves a working TTY.
 Target machine: **Dell G15 5530** (a different machine from the one used to
 write this; it cannot be inspected from here). `probe/probe-machine.sh` is a
 read-only script that gathers the facts this design assumes and writes
-`probe/probe-machine.report.md`; check that report before trusting the
+`probe/probe-machine.report.md` locally. That report is not versioned, because
+it holds hardware identifiers; generate your own and check it before trusting the
 "Unverified" list below.
 
 ## Goals
@@ -498,7 +499,7 @@ After the run and a reboot:
 
 ## What the probe showed (Dell G15 5530, taken on Ubuntu 25.04 Desktop)
 
-Source: `probe/probe-machine.report.md`. Plan package names were also checked
+Source: the probe report from the G15 5530 (`probe/probe-machine.report.md`, generated locally and not versioned). Plan package names were also checked
 against the real 26.04 (`resolute`) archive indexes.
 
 **Changed the spec**
@@ -547,7 +548,7 @@ against the real 26.04 (`resolute`) archive indexes.
   DKMS to build for the newest kernel, and that `ubuntu-drivers install`
   really prefers the pre-signed modules over DKMS when both exist.
 
-- G15 5530 hardware: now read from the user's probe (`probe/probe-machine.report.md`),
+- G15 5530 hardware: now read from the user's probe report (`probe/probe-machine.report.md`, not versioned),
   but taken on the laptop's current **Ubuntu 25.04 Desktop**, not a fresh 26.04
   Server. The hardware facts hold; the apt, NetworkManager, netplan, chrony and
   Secure Boot state describe 25.04 Desktop and prove nothing about 26.04 Server.
